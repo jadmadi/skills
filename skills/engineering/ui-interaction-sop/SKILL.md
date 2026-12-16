@@ -1,6 +1,10 @@
 ---
 name: ui-interaction-sop
 description: "Living Do/Don't UI craft and interaction SOP for interactive forms, buttons, validation, async loading states, hit targets, and empty states. Use whenever building, reviewing, or refining interactive UI components, forms, or async user flows, or when the user adds a new UI interaction tip to extend this rulebook."
+license: MIT
+metadata:
+  author: jadmadi
+  version: "1.0.0"
 ---
 
 # UI Craft & Interaction SOP
@@ -9,21 +13,21 @@ Follow these rules whenever building or modifying interactive UI components, for
 
 ## Living Rulebook Protocol
 
-This skill is a living collection of practical UI interaction rules. Whenever the user shares a new UI Do/Don't tip or lesson learned, append it as the next numbered rule in the matching section (or create a new section if needed) and add a matching check to the Pre-Completion QA Checklist.
+Rules are concise Do/Don't pairs (1-2 lines each). When the user shares a new UI tip, confirm before editing, edit the source skill file rather than a read-only or installed copy, merge duplicates or conflicts instead of appending blindly, add the next numbered rule to the matching section with one matching QA check, and bump `metadata.version`.
 
 ## 1. Forms & Validation
 
 ### Rule 1: Validate on blur, then live on change
-- **Do:** Wait until a field loses focus (`onBlur`) before showing its first validation error. Once a field is in an error state, switch to live validation (`onChange`) so the error clears the moment the input becomes valid.
-- **Don't:** Show validation errors while the user is still typing their first attempt.
+- **Do:** Wait until a field loses focus (`onBlur`) before showing its first validation error, but skip fields the user has not touched. Once a field is in an error state, switch to live validation (`onChange`) so the error clears the moment input becomes valid; debounce any async/server-backed check.
+- **Don't:** Show validation errors while the user is still typing their first attempt, or fire network validation on every keystroke.
 
 ### Rule 2: Explain disabled submit/action buttons
-- **Do:** Whenever a button is disabled due to missing or invalid input, render a 1-line helper message directly adjacent to the button stating the exact requirement (e.g., *"Enter a password to continue"*). Update or clear it once the requirement is met.
-- **Don't:** Leave a button greyed out with no visible explanation of why it cannot be clicked.
+- **Do:** Whenever a button is disabled due to missing or invalid input, render a 1-line helper adjacent stating the exact requirement (e.g., *"Enter a password to continue"*), linked via `aria-describedby` and announced through a live region. Keep the control discoverable (focusable `aria-disabled` or validation message) so keyboard and screen-reader users learn why; clear the helper once met.
+- **Don't:** Leave a button greyed out with no visible or announced explanation of why it cannot be clicked.
 
 ### Rule 3: Preserve input on failed requests
-- **Do:** On submission failure, keep every form field's current value intact, explicitly reassure the user their input is preserved (e.g., *"Couldn't send. Your message is saved."*), and turn the submit button into a 1-click retry (*"Try again"*).
-- **Don't:** Clear or reset form fields after a network or server error.
+- **Do:** On submission failure, keep non-sensitive form values intact, state what actually happened without claiming storage unless a draft persisted (e.g., *"Couldn't send. Your message is still here."*), and turn submit into a 1-click *"Try again"*. Exempt passwords, card/CVV, and other sensitive fields from retention.
+- **Don't:** Clear or reset form fields after a network or server error, or promise *"saved"* when only the DOM still holds the value.
 
 ## 2. Buttons, Actions & Feedback
 
@@ -32,53 +36,53 @@ This skill is a living collection of practical UI interaction rules. Whenever th
 - **Don't:** Use generic labels like *"Submit"*, *"Confirm"*, or *"OK"* that force the user to re-read the dialog.
 
 ### Rule 5: Show feedback where the click happened
-- **Do:** For direct button actions (e.g., copy link, save), reflect the result inline on the clicked button itself (e.g., *"Copy link"* → *"✓ Copied!"*, then revert after a short delay).
+- **Do:** For direct button actions (e.g., copy link, save), reflect the result inline on the clicked button itself (e.g., *"Copy link"* → *"✓ Copied!"*, revert after ~2s) and announce it through an `aria-live` status region; mark decorative icons `aria-hidden`.
 - **Don't:** Rely solely on a distant corner toast far from the user's focal point.
 
 ### Rule 6: Prefer inline Undo over confirmation modals for reversible actions
-- **Do:** For reversible actions (e.g., archive, dismiss, remove from list), execute immediately on click and replace or annotate the affected item in place with a 1-click *"Undo"* action.
-- **Don't:** Interrupt reversible actions with *"Are you sure?"* confirmation modals. Keep confirmation dialogs strictly for irreversible or high-stakes actions (payments, order cancellation/rejection, account deletion, admin overrides).
+- **Do:** For reversible actions (e.g., archive, dismiss, remove from list), execute immediately on click and replace or annotate the affected item in place with a 1-click *"Undo"*. Return focus to the restored item, announce the change, and keep Undo reachable long enough to act.
+- **Don't:** Interrupt reversible actions with *"Are you sure?"* confirmation modals. Keep confirmation dialogs strictly for irreversible or high-stakes actions (payments, order cancellation/rejection, account deletion, admin overrides), trap focus while open, and return focus to the trigger on close.
 
 ## 3. Async States, Loading & Stability
 
 ### Rule 7: Use optimistic updates only for low-stakes, high-success actions
-- **Do:** For low-risk, high-success mutations (e.g., likes, toggles, bookmarks, UI filters), update the UI immediately on click. If the request fails, visibly roll back to the previous state and show a concise inline error (e.g., *"Couldn't like. Undone."*).
+- **Do:** For low-risk, high-success mutations (e.g., likes, toggles, bookmarks, UI filters), update the UI immediately on click. If the request fails, visibly roll back to the previous state and show a concise inline error announced via a live region (e.g., *"Couldn't like. Undone."*); serialize rapid repeats so responses cannot apply out of order.
 - **Don't:** Block low-risk toggles behind a spinner — and **never** show optimistic success for financial, billing, order state-machine, or privileged admin mutations before a confirmed 2xx server response.
 
 ### Rule 8: Delay passive spinners by ~200ms (still lock submits at 0ms)
-- **Do:** Wait ~200ms before rendering a loading spinner on page/list fetches so fast requests (<200ms) transition straight to content without flicker. Still disable submit buttons immediately at `0ms` to prevent duplicate requests on slow networks.
-- **Don't:** Flash a spinner at `0ms` for fast reads, or leave submit buttons clickable while an async mutation is in flight.
+- **Do:** Wait ~200ms before rendering a loading spinner on page/list fetches so fast requests (<200ms) transition straight to content without flicker. Lock submissions at `0ms` with an in-flight request guard and server-side idempotency, and expose `aria-busy`/busy text — client disabling alone does not stop Enter or retry duplicates.
+- **Don't:** Flash a spinner at `0ms` for fast reads, or leave submit actions clickable while an async mutation is in flight.
 
 ### Rule 9: Prevent layout shift with dimension-matched skeletons
-- **Do:** Reserve exact vertical/horizontal space up front using skeletons or fixed containers for async banners, cards, or list items so existing interactive controls never shift when late content arrives.
+- **Do:** Reserve exact vertical/horizontal space up front using responsive skeletons or fixed containers for async banners, cards, or list items so existing interactive controls never shift when late content arrives; check narrow and wide widths.
 - **Don't:** Inject async content above buttons or clickable elements without reserved space.
 
 ## 4. Targets & Empty States
 
 ### Rule 10: Enforce minimum 44x44px (web) / 48dp (mobile) hit areas
-- **Do:** Keep icon visuals compact, but expand the interactive hit target (via padding or pseudo-elements) to at least `44x44px` (`min-w-11 min-h-11` on web) or `48dp` on mobile.
+- **Do:** Keep icon visuals compact, but expand the interactive hit target (via padding or pseudo-elements) to at least `44x44px` using `min-inline-size: 44px; min-block-size: 44px` on web (Tailwind: `min-w-11 min-h-11`), or `48dp` on mobile.
 - **Don't:** Bind click/tap targets strictly to small icon bounds (e.g., 16-28px).
 
 ### Rule 11: Design empty states to guide the next step
-- **Do:** Every empty view must include: (1) a visual/icon cue, (2) a clear title stating what is empty (*"No projects yet"*), (3) a 1-line explanation of what belongs there, and (4) a primary CTA that creates or adds the first item in one click.
-- **Don't:** Render bare *"No data"* or blank containers.
+- **Do:** Distinguish empty states: first-run or empty-collection views include a visual/icon cue (decorative icons `aria-hidden`), clear title, 1-line explanation, and a primary CTA to add the first item; filtered/search-empty views offer *"Clear filters"*; error, loading, and no-permission views show the matching message and recovery action instead of an empty CTA.
+- **Don't:** Render bare *"No data"* or blank containers, or show an empty-state CTA before loading or errors resolve.
 
 ---
 
 ## Pre-Completion QA Checklist
 
 Before marking any UI task complete, verify:
-- [ ] **Validation:** Errors trigger on `blur`, then clear live on `change` once flagged.
-- [ ] **Disabled states:** Every disabled button has adjacent helper text stating what is missing.
-- [ ] **Error recovery:** Failed form submissions retain all user input and offer 1-click retry.
+- [ ] **Validation:** Errors trigger on `blur` for touched fields, then clear live on `change` once flagged; async checks are debounced.
+- [ ] **Disabled states:** Every disabled button has adjacent helper text stating what is missing, linked/announced for assistive tech.
+- [ ] **Error recovery:** Failed form submissions retain non-sensitive input, say what actually happened, and offer 1-click retry.
 - [ ] **Button copy:** Zero generic *"Submit"* / *"Confirm"* / *"OK"* labels; buttons state exact outcomes/counts.
-- [ ] **Inline feedback:** Direct action feedback updates the clicked control instead of only firing a distant toast.
-- [ ] **Reversible vs high-stakes actions:** Reversible actions execute immediately with inline *"Undo"*; irreversible/financial actions keep explicit confirmation.
-- [ ] **Optimistic UI:** Low-risk toggles update immediately with rollback on error; financial/admin mutations wait for confirmed 2xx responses.
-- [ ] **Spinner delay:** Passive fetch spinners wait ~200ms; submit buttons lock at `0ms` against double-submit.
-- [ ] **Zero CLS:** Async content reserves layout space with matching skeletons so buttons never jump.
+- [ ] **Inline feedback:** Direct action feedback updates the clicked control and announces it, instead of only firing a distant toast.
+- [ ] **Reversible vs high-stakes actions:** Reversible actions execute immediately with inline *"Undo"* and focus restoration; irreversible/financial actions keep explicit confirmation with focus trap and return.
+- [ ] **Optimistic UI:** Low-risk toggles update immediately with announced rollback on error; financial/admin mutations wait for confirmed 2xx responses.
+- [ ] **Spinner delay:** Passive fetch spinners wait ~200ms; submit buttons lock at `0ms` with an in-flight guard and idempotency.
+- [ ] **Async stability:** Async content reserves layout space with responsive dimension-matched skeletons so buttons never jump.
 - [ ] **Hit targets:** All icon buttons have at least `44x44px` (web) or `48dp` (mobile) touch targets.
-- [ ] **Empty states:** No bare *"No data"* screens; every empty state explains what goes there + includes a primary CTA.
+- [ ] **Empty states:** First-run, filtered, error, and permission views each explain the state and offer the matching next step; no bare *"No data"* screens.
 
 ## Attribution
 

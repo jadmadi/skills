@@ -20,17 +20,17 @@ Organized into buckets under `skills/`. All skills below are model-invoked (the 
 
 Debugging, pre-ship checklists, and codebase documentation.
 
-- **[adoo](skills/engineering/adoo/SKILL.md)** — Structured problem-solving via the ADOO method (Assess, Deconstruct, Organize, Optimize) for bugs, refactors, and incidents where jumping straight to a fix is risky.
+- **[adoo](skills/engineering/adoo/SKILL.md)** — Structured problem-solving via the ADOO method (Assess, Deconstruct, Organize, Optimize) for bugs, features, refactors, and incidents where jumping straight to a fix is risky.
 - **[pre-flight-check](skills/engineering/pre-flight-check/SKILL.md)** — Pre-commit / pre-deploy checklist for backend and full-stack changes: typecheck/lint gates, API response consistency, route ordering, schema checks, and result-checking. Ships as an adaptable template.
-- **[codebase-artifact](skills/engineering/codebase-artifact/SKILL.md)** — Scan a codebase and produce a single self-contained HTML file documenting its architecture, user journey, component hierarchy, and key code patterns.
+- **[codebase-artifact](skills/engineering/codebase-artifact/SKILL.md)** — Scan a codebase and produce a single self-contained HTML file documenting its architecture, user journey or execution flow, component or module hierarchy, and key code patterns.
 - **[ui-interaction-sop](skills/engineering/ui-interaction-sop/SKILL.md)** — Living Do/Don't UI craft and interaction SOP for forms, validation, disabled states, inline feedback, async loading, hit targets, and empty states. Core rules collected from [Eleni Chasioti](https://x.com/EChasioti) ([@EChasioti](https://x.com/EChasioti)).
 
 ### [Cloudflare](skills/cloudflare/)
 
 Audits for Cloudflare Workers CPU usage and D1 database performance/billing.
 
-- **[cf-cpu-audit](skills/cloudflare/cf-cpu-audit/SKILL.md)** — Scan a Cloudflare Workers repo for operations that excessively consume CPU time: global scope misses, memory buffering, pure-JS crypto, blocking iterations, missing `waitUntil()` deferral.
-- **[cf-d1-audit](skills/cloudflare/cf-d1-audit/SKILL.md)** — Scan a Cloudflare Workers repo for D1 patterns that inflate billing, risk timeouts, or cause consistency bugs: missing indexes, N+1 queries, unbatched round-trips, wildcard `SELECT`s, and more.
+- **[cf-cpu-audit](skills/cloudflare/cf-cpu-audit/SKILL.md)** — Scan a Cloudflare Workers repo for operations that waste CPU time or startup budget: global scope misses, memory buffering, pure-JS crypto, blocking iterations, and response-path work that should use `waitUntil()` or a queue.
+- **[cf-d1-audit](skills/cloudflare/cf-d1-audit/SKILL.md)** — Scan a Cloudflare Workers repo for D1 patterns that inflate billing, risk timeout or overload errors, or cause consistency bugs: missing indexes, N+1 queries, unbatched round-trips, wildcard `SELECT`s, unsafe retries, and session hazards.
 
 ## Cofounder
 
