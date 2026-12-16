@@ -5,7 +5,7 @@
     {
       "title": "Engineering",
       "description": "Debugging, pre-ship checklists, and codebase documentation.",
-      "skills": ["adoo", "pre-flight-check", "codebase-artifact"]
+      "skills": ["adoo", "pre-flight-check", "codebase-artifact", "ui-interaction-sop"]
     },
     {
       "title": "Cloudflare",
