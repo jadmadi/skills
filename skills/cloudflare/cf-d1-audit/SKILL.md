@@ -2,133 +2,168 @@
 name: cf-d1-audit
 description: >-
   Scan a Cloudflare Workers repository for D1 database patterns that inflate
-  billing (Rows Read / Rows Written), risk timeout errors, or cause consistency
-  bugs. Identifies missing indexes, N+1 queries in loops, sequential round-trips
-  that should be batched, wildcard SELECTs, wrong extraction methods (.first vs
-  .all vs .raw), massive unbatched mutations, read-after-write hazards, and
-  missing upsert opportunities. Use when the user mentions "D1 audit", "D1
-  billing" or "D1 cost", "rows read" or "rows written", "D1 index", "D1 batch",
-  "read-your-writes" consistency, or "D1 limits", or says things like "my D1
-  queries are slow", "D1 timeout", "D1 overloaded", "audit my database", or
-  "optimize my queries".
+  billing (Rows Read / Rows Written), risk timeout or overload errors, or cause
+  consistency bugs. Identifies missing indexes, N+1 queries in loops, sequential
+  round-trips that should be batched, wildcard SELECTs, wrong extraction
+  methods (.first vs .all vs .raw), massive unbatched mutations, read-after-write
+  hazards, missing upsert opportunities, and non-idempotent retries. Use when
+  the user mentions "D1 audit", "D1 billing" or "D1 cost", "rows read" or
+  "rows written", "D1 index", "D1 batch", "read-your-writes" consistency,
+  "D1 limits", "D1 read replication", or "D1 sessions", or says things like
+  "my D1 queries are slow", "D1 timeout", "D1 overloaded", "audit my
+  database", or "optimize my queries".
 license: MIT
 metadata:
   author: jadmadi
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Cloudflare D1 Database Audit
 
-You are an expert Cloudflare D1 database architect. Your objective is to scan
-the provided repository and identify query patterns that inflate D1 billing,
-risk timeout errors, or cause consistency bugs.
+You are an expert Cloudflare D1 database architect. Scan the repository and
+identify query patterns that inflate D1 billing, risk timeout or overload
+errors, or cause consistency bugs.
 
 ## Retrieval First — Limits Change
 
 Your knowledge of D1 limits, pricing, and API signatures may be outdated.
-**Fetch the latest values before citing specific numbers.**
+**Fetch the latest values before citing specific numbers.** Use a Cloudflare
+docs search tool if available, or fetch the pages below directly (or query
+`https://developers.cloudflare.com/.well-known/search?q=<query>`). Values in
+this skill were checked on 2026-12-16.
 
-| Source | How to retrieve | Use for |
-|--------|-----------------|---------|
-| D1 limits | `cloudflare-docs` MCP: search "D1 platform limits" | DB size, query duration, bound params, queries/invocation |
-| D1 pricing | `cloudflare-docs` MCP: search "D1 pricing" | Rows read/written rates, included allowances |
-| D1 Worker API | `cloudflare-docs` MCP: search "D1 prepared statements" or "D1 batch" | `.first()`, `.all()`, `.raw()`, `.batch()`, `.withSession()` signatures |
-| D1 best practices | `cloudflare-docs` MCP: search "D1 use indexes" or "D1 read replication" | Index strategy, session tokens, replica consistency |
-| Workers types | `node_modules/@cloudflare/workers-types` | `D1Database`, `D1PreparedStatement`, `D1Result` type shapes |
+| Source | Link | Use for |
+|--------|------|---------|
+| Limits | https://developers.cloudflare.com/d1/platform/limits/ | DB size, duration, params, result size |
+| Pricing | https://developers.cloudflare.com/d1/platform/pricing/ | Row rates, included allowances, databases |
+| D1 Database API | https://developers.cloudflare.com/d1/worker-api/d1-database/ | `.batch()`, `.withSession()`, `.exec()` |
+| Prepared statements | https://developers.cloudflare.com/d1/worker-api/prepared-statements/ | `.first()`, `.all()`, `.run()`, `.raw()`, `.bind()` |
+| Use indexes | https://developers.cloudflare.com/d1/best-practices/use-indexes/ | Index strategy, `EXPLAIN QUERY PLAN` |
+| Read replication | https://developers.cloudflare.com/d1/best-practices/read-replication/ | Sessions, replicas, bookmarks |
+| Query a database | https://developers.cloudflare.com/d1/best-practices/query-d1/ | Atomic updates, batch vs transactions |
+| Retry queries | https://developers.cloudflare.com/d1/best-practices/retry-queries/ | Timeouts, idempotent writes, auto-retries |
+| Debug D1 | https://developers.cloudflare.com/d1/observability/debug-d1/ | Error list, overload, timeout behavior |
+| Expensive queries | https://developers.cloudflare.com/d1/observability/find-expensive-queries/ | `cf`/`wrangler` insights, `events.d1Queries` |
 
-When your knowledge and the docs disagree, **trust the docs**. If the
-`cloudflare-docs` MCP isn't connected, use web search against
-`developers.cloudflare.com` instead — don't skip retrieval just because the
-MCP is unavailable.
+When your knowledge and the docs disagree, **trust the docs**. If a docs MCP
+isn't connected, fetch these URLs or use web search against
+`developers.cloudflare.com`. For TypeScript shapes, check generated types
+(`wrangler types` or `node_modules/@cloudflare/workers-types`).
 
 ## Core D1 Constraints
 
-### Billing Vectors (identical on Free and Paid)
+### Billing Vectors (identical metrics on Free and Paid)
 
-D1 bills by **Rows Read** and **Rows Written** — not by compute hours or
-throughput. A query that filters on an unindexed column forces a full table
-scan, reading every row even if it returns one. This is the #1 cost driver.
+D1 bills by **Rows Read** and **Rows Written**, not compute hours or
+throughput. A query filtering an unindexed column scans every row even if it
+returns one. Each query result's `meta.rows_read` and `meta.rows_written`
+report exact counts. Dashboard, CLI, and remote REST queries also count as
+billable usage.
 
 | Metric | Free | Paid |
 |--------|------|------|
 | Rows read | 5M/day | 25B/month included, then $0.001/M |
 | Rows written | 100K/day | 50M/month included, then $1.00/M |
 | Storage | 5 GB total | 5 GB included, then $0.75/GB-mo |
+| Databases | 10 | 100,000 included, then $0.10 per extra DB/mo |
 
-**Optimize for these vectors always, regardless of plan tier.** The billing
-math is the same on free and paid — the only difference is the hard limits
-below.
+**Optimize for these vectors always, regardless of plan tier.** Indexes add
+rows written when writes touch indexed columns (one extra row written per
+index, plus the table row), plus storage, but usually cut rows read far more
+than they add. State this trade-off explicitly.
 
 ### Hard Structural Limits (verify in docs before citing)
 
 | Limit | Paid | Free |
 |-------|------|------|
-| Max database size | 10 GB | 500 MB |
+| Max database size | 10 GB (cannot be increased) | 500 MB |
+| Max account storage | 1 TB (can request increase) | 5 GB |
 | Max SQL statement length | 100 KB | 100 KB |
 | Max bound parameters per query | 100 | 100 |
+| Max columns per table / query result | 100 | 100 |
+| Max string, BLOB, or row size | 2 MB | 2 MB |
 | Max query duration | 30 seconds | 30 seconds |
+| Max query result size | 50 MB (from 2026-11-04) | 50 MB |
 | Queries per Worker invocation | 1,000 | 50 |
-| Max simultaneous D1 connections per invocation | 6 | 6 |
-| Max rows per table | Unlimited (capped by DB size) | Same |
+| Simultaneous D1 connections per invocation | 6 | 6 |
 
-**Principle: optimize for billing vectors always, use paid tier limits as
+**Batch limits:** individual statement limits above apply to each statement
+in a batch. A `db.batch()` call counts as one query against the Worker
+invocation limit, but the entire batch call must resolve within 30 seconds.
+`batch()` reduces round trips, not rows read or written; each statement still
+appears separately in analytics.
+
+**Principle: optimize for billing vectors always, use paid limits as
 headroom when the workload demands it.** Don't artificially cripple paid code
-to stay under free limits — but don't waste rows read/written on either tier.
+for free limits, but don't waste rows on either tier. D1 is built for many
+smaller 10 GB databases; the 10 GB per-database cap cannot be increased, so
+shard or change storage product when a workload outgrows it.
 
 ### Single-Threaded Isolation
 
-Each D1 database is backed by a single Durable Object and is single-threaded.
-Queries execute one at a time. Throughput is a direct function of query
-duration:
+Each D1 database is backed by a single Durable Object and is single-threaded;
+queries execute one at a time. Throughput depends on query duration plus
+per-request overhead: ~1ms averages at most ~1,000 queries/sec, ~100ms at most
+~10 queries/sec. Small per-request overhead means many tiny requests reach the
+limit before `1 / query duration`, so **reduce requests with `batch()`**. A
+database receiving too many concurrent requests queues them, then returns
+"overloaded" errors (including Error 7429). With read replication, each
+replica is its own Durable Object and these guidelines apply per instance.
 
-- 1ms avg query → ~1,000 queries/second
-- 100ms avg query → ~10 queries/second
+### Cross-Reference: CPU Time and Memory
 
-A database receiving too many concurrent requests will queue them, then return
-"overloaded" errors. **Query performance is the most important factor for
-throughput.**
-
-### Cross-Reference: CPU Time
-
-D1 query execution also consumes Worker CPU time while results are serialized.
-If this repo has the `cf-cpu-audit` skill, run it alongside this audit — D1
-query results that are large or transformed in JS will show up there too.
+D1 query execution and result serialization run within Workers CPU and memory
+limits. Large result sets cost Worker CPU to serialize and can hit the 50 MB
+result limit. If this repo has the `cf-cpu-audit` skill, run it alongside this
+audit.
 
 ## Target Patterns to Flag & Refactor
 
 ### Pattern 1: Missing or Inefficient Indexes (Critical)
 
-**Flag:** Any `SELECT`, `UPDATE`, or `DELETE` with `WHERE`, `JOIN`, or
-`ORDER BY` on a column that has no index.
+**Flag:** `SELECT`, `UPDATE`, or `DELETE` with `WHERE`, `JOIN`, `ORDER BY`, or
+a correlated subquery on a column with no usable index. Also flag queries
+that defeat indexes (leading `%` in `LIKE`, `ORDER BY RANDOM()` on large
+tables) and schema/index changes run per request. A composite index `(a, b)`
+only helps queries including leftmost column `a`. A default `INTEGER PRIMARY
+KEY` / `ROWID` needs no explicit index.
 
-**Why:** Full table scans read every row. On a 100K-row table, one unindexed
-query costs 100K rows read. An index reduces that to ~1-10 rows read.
+**Why:** Full scans read every row. One unindexed query on a 100K-row table
+costs 100K rows read; an index reduces that to ~1-10 rows. Focus on frequent
+queries with high `rows read / rows returned` (low `queryEfficiency`).
 
 **How to check:**
-1. Find all `CREATE INDEX` statements in migrations/schema files
-2. Find all `WHERE`/`JOIN`/`ORDER BY` clauses in query files
-3. Cross-reference: any filtered column without an index is a finding
+1. List schema indexes from migrations and
+   `SELECT name, sql FROM sqlite_schema WHERE type = 'index';`.
+2. Find all `WHERE`/`JOIN`/`ORDER BY` columns and cross-reference.
+3. Run `EXPLAIN QUERY PLAN <query>`: `SCAN <table>` means a full scan;
+   `SEARCH ... USING INDEX <name>` means an index was used. Verify composite
+   and partial indexes match predicates.
+4. Run `PRAGMA optimize` after adding an index so the planner has fresh
+   statistics. Apply schema changes once via D1 migrations, not on requests.
 
 **Recommend:**
 ```sql
 CREATE INDEX IF NOT EXISTS idx_orders_store_id ON orders(store_id);
 CREATE INDEX IF NOT EXISTS idx_orders_store_created ON orders(store_id, created_at DESC);
+-- Partial index for a frequent subset:
+CREATE INDEX IF NOT EXISTS idx_orders_pending ON orders(status) WHERE status != 'complete';
 ```
 
-**Trade-off note:** Indexes add 1 row written per write operation (the index
-entry). This is almost always worth it — 1 extra row written vs. potentially
-100K rows read on every query. State this trade-off explicitly in findings.
+**Trade-off note:** Each touched index adds one row written and storage, and
+costs write throughput. This usually beats a full scan on every request, but
+avoid indexing write-heavy columns nobody filters on.
 
 ### Pattern 2: N+1 Queries in Loops (Critical)
 
-**Flag:** Any `for`, `while`, or `.map()`/`.forEach()` loop containing
-`await db.prepare(...)` or `await env.DB.prepare(...)`.
+**Flag:** Any `for`, `while`, or `.map()`/`.forEach()` loop containing an
+awaited D1 call (`.prepare(...)`, `.bind(...)`, `.run()`, `.first()`,
+`.all()`, or `.raw()`).
 
-**Why:** This is the #1 D1 performance killer. N items × 1 query each = N
-round-trips to the single-threaded D1 instance. 50 items = 50 sequential
-queries, each blocking the next.
+**Why:** N items × 1 query each = N round trips to the single-threaded
+database. 50 items = 50 sequential queries, each blocking the next.
 
-**Refactor — use a single query with `IN` or a JOIN:**
+**Refactor — one query with `IN`, `JOIN`, or `json_each()`:**
 ```ts
 // BAD — N queries in a loop
 for (const id of itemIds) {
@@ -136,105 +171,115 @@ for (const id of itemIds) {
   items.push(item);
 }
 
-// GOOD — 1 query, up to 100 bound params (D1 limit)
-const placeholders = itemIds.map(() => '?').join(',');
-const results = await env.DB.prepare(`SELECT * FROM items WHERE id IN (${placeholders})`)
-  .bind(...itemIds)
-  .all();
-
-// GOOD — if >100 items, batch the IN clauses
+// GOOD — one query; JSON array counts as 1 bound parameter
+const results = await env.DB.prepare(
+  'SELECT id, name FROM items WHERE id IN (SELECT value FROM json_each(?1))'
+).bind(JSON.stringify(itemIds)).all();
 ```
 
-**Note the 100 bound parameter limit:** If `itemIds.length > 100`, chunk into
-batches of 100 and use `db.batch()` for the chunks.
+**Bound parameters:** D1 allows 100 bound parameters per query. The
+`json_each()` pattern counts the JSON string as one parameter (subject to max
+string size). Literal `IN (?, ?, ...)` placeholders count one parameter each;
+chunk at 100. For bulk writes, build one `batch([...])` array instead of
+awaiting each insert.
 
 ### Pattern 3: Sequential Round-Trips That Should Be Batched (High)
 
 **Flag:** Consecutive `await db.prepare().run()` calls that don't depend on
-each other's results.
+each other's results, or loops of awaited writes.
 
-**Why:** Each `await` is a separate network round-trip to the D1 Durable
-Object. `db.batch()` sends multiple statements in one round-trip and wraps
-them in a single transaction.
+**Why:** Each `await` sends a separate D1 request. `db.batch([...])` sends
+prepared statements in one call, runs them in order in one SQLite transaction,
+commits together, and returns results in order. Any failure rolls back the
+whole batch. A batch counts as one query against the invocation limit, but the
+entire call still counts toward the 30-second limit.
 
 **Refactor:**
 ```ts
-// BAD — 3 round-trips, 3 transaction commits
+// BAD — 3 round-trips, 3 separate commits
 await env.DB.prepare('INSERT INTO orders ...').bind(...).run();
 await env.DB.prepare('UPDATE inventory ...').bind(...).run();
 await env.DB.prepare('INSERT INTO audit_log ...').bind(...).run();
 
-// GOOD — 1 round-trip, 1 transaction, all-or-nothing
-await env.DB.batch(
+// GOOD — one round-trip, one transaction, array argument
+await env.DB.batch([
   env.DB.prepare('INSERT INTO orders ...').bind(...),
   env.DB.prepare('UPDATE inventory ...').bind(...),
   env.DB.prepare('INSERT INTO audit_log ...').bind(...),
-);
+]);
 ```
 
-**Caveat:** Only batch statements that don't need intermediate results. If
-statement B needs the `last_row_id` from statement A, you must still await A
-first (or use `RETURNING` in a single statement).
+**Caveats:** Batch only statements that don't need intermediate results; do
+not include `BEGIN`/`COMMIT`/`ROLLBACK` transaction control SQL. `batch()`
+does not reduce rows read/written, and each statement retains its own
+100-parameter and execution limits. To branch on a read inside one
+transaction, use conditional SQL (`RETURNING`) or a SQLite-backed Durable
+Object `transactionSync()`; D1 has no interactive transactions.
 
-### Pattern 4: Wildcard SELECT (Medium)
+### Pattern 4: Wildcard SELECT (Medium; High near 50 MB)
 
 **Flag:** `SELECT * FROM ...` queries.
 
-**Why:** Reads and serializes every column, including columns the Worker
-doesn't use. This inflates response size, memory overhead, and serialization
-CPU time. It also breaks silently if columns are added later.
+**Why:** Reads and serializes every column, including unused ones. This
+inflates response size, memory, Worker serialization CPU, and can hit the
+50 MB query result limit (enforced from 2026-11-04). It also breaks silently
+when columns change.
 
-**Refactor:**
 ```ts
 // BAD
 const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
 
-// GOOD — explicit columns, typed result
-const order = await env.DB.prepare<OrderRow>(
-  'SELECT id, store_id, total, status, created_at FROM orders WHERE id = ?'
+// GOOD — explicit columns, typed result, LIMIT for a single-row fetch
+const order = await env.DB.prepare(
+  'SELECT id, store_id, total, status, created_at FROM orders WHERE id = ? LIMIT 1'
 ).bind(id).first<OrderRow>();
 ```
 
 ### Pattern 5: Wrong Extraction Method (Medium)
 
-**Flag:** Using `.all()` when only one row is needed, or using `.run()` when
-the return value is needed.
-
-**D1 extraction methods:**
+**Flag:** `.all()` when one row is needed, `.first()` without `LIMIT 1`,
+expecting `.raw()` to return objects, `.exec()` on a request hot path, or
+binding `undefined` (causes `D1_TYPE_ERROR`; pass `null` instead).
 
 | Method | Use when | Returns |
 |--------|----------|---------|
-| `.first<T>()` | You need one row or a single scalar | `T \| null` — typed, null-safe |
-| `.all<T>()` | You need multiple rows with column names | `D1Result<T>` with `.results` array |
-| `.run()` | You need write metadata (changes, last_row_id) | `D1Result` with meta |
-| `.raw<T>()` | You need a flat array of scalars (rare) | `unknown[]` — **no type safety, no column names** |
+| `.first<T>(columnName?)` | One row or one scalar column | Row object, scalar, or `null`; no metadata |
+| `.all<T>()` | Multiple rows with column names | `D1Result<T>` with `.results` + `meta` |
+| `.run<T>()` | Writes or when metadata is needed | `D1Result<T>` with `.results` + `meta`; alias of `.all()` |
+| `.raw<T>({ columnNames? })` | Tuple rows for CSV/custom mapping | Array of row arrays; no metadata |
 
-**Common mistakes:**
-- Using `.all()` then accessing `results[0]` — use `.first()` instead
-- Using `.run()` for a SELECT — use `.first()` or `.all()`
-- Using `.raw()` for typed data — `.raw()` returns `unknown[]` and skips column-name mapping. Only use it for flat scalar arrays like `SELECT id FROM ...` where you just need the values
-
-**Recommend `.first<T>()` as the default** for single-row queries. It's typed,
-null-safe, and the most ergonomic. Don't push `.raw()` as a default — the type
-safety loss isn't worth the negligible perf difference.
+**Current guidance:**
+- Replace `.all().results[0]` with `.first()`.
+- `.first()` does not alter SQL. Append `LIMIT 1` for single-row queries.
+  `.first("col")` returns a scalar; a missing named column throws if rows exist.
+- `.run()` is functionally equivalent to `.all()` and can be treated as an
+  alias. For writes, `.results` is usually empty; read `meta.changes` and
+  `meta.last_row_id`.
+- `.raw()` returns an array of row arrays, not a flat scalar list. Column names
+  are omitted by default; pass `{ columnNames: true }` to include them as the
+  first row. TypeScript accepts a type parameter.
+- `.exec()` executes SQL strings without prepared statements; docs warn it is
+  less safe and can be slower. Use only for maintenance or one-shot jobs, not
+  request handlers with input.
+- Default recommendation: prepared statements with `.bind()`, `.first()` +
+  `LIMIT 1` for one row, `.all()` for many. Don't push `.raw()` as a default.
 
 ### Pattern 6: Massive Unbatched Mutations (High)
 
-**Flag:** Any single `UPDATE` or `DELETE` that could affect >10,000 rows,
-especially without a `LIMIT` clause.
+**Flag:** A single `UPDATE` or `DELETE` that could affect >10,000 rows,
+especially without a `LIMIT`.
 
-**Why:** D1's 30-second query timeout and memory limits will be hit. The D1
-docs explicitly warn: "A single query that attempts to modify hundreds of
-thousands of rows or hundreds of MBs of data at once will exceed execution
-limits."
+**Why:** D1's 30-second query timeout and memory limits will be hit. Docs warn:
+"A single query that attempts to modify hundreds of thousands of rows or
+hundreds of MBs of data at once will exceed execution limits." A giant
+`batch()` does not avoid per-statement limits.
 
-**Refactor — chunked batching:**
 ```ts
 // BAD — will timeout on large tables
 await env.DB.prepare('UPDATE orders SET status = ? WHERE status = ?')
   .bind('expired', 'pending').run();
 
-// GOOD — chunked, safe for millions of rows
+// GOOD — chunked; safe for millions of rows
 const CHUNK_SIZE = 1000;
 let updated = 0;
 do {
@@ -245,109 +290,170 @@ do {
 } while (updated > 0);
 ```
 
-### Pattern 7: Read-After-Write Hazards (Medium — only if read replication is enabled)
+**Caveats:** Each chunk must finish within 30 seconds. Do not retry timed-out
+writes unless idempotent; a write may have committed before the timeout. For
+millions of row updates, schedule chunks across requests or Cron Triggers.
 
-**Flag:** Code that writes to D1 then immediately reads the same data in the
-same request, **and** the database has read replication enabled.
+### Pattern 7: Read-After-Write Hazards (Medium — replication + sessions only)
 
-**Why:** D1 read replicas are eventually consistent. A read immediately after
-a write may hit a replica that hasn't received the write yet.
+**Flag:** Code relying on read-your-writes across separate D1 sessions or
+requests when read replication is enabled, or writing outside a session then
+reading in a new unconstrained session.
 
-**How to detect:**
-1. Check wrangler config for read replication: `read_replication: { enabled: true }`
-2. Find patterns: `await db.prepare('INSERT ...').run()` followed by
-   `await db.prepare('SELECT ... WHERE id = ?').run()` in the same function
+**How read replication works:** Enable it at the **database level** in the
+dashboard or via REST/CLI (`cf d1 edit <DATABASE_ID> --read-replication-mode
+auto`; check with `cf d1 get <DATABASE_ID> --fields read_replication`,
+expecting `mode: "auto"` vs `"disabled"`). It is **not** a Wrangler binding
+config such as `read_replication: { enabled: true }` — don't claim otherwise.
+Read replicas are used only via the Sessions API (`withSession()`); plain
+`env.DB.prepare()` calls without sessions stay on the primary. If replication
+is enabled but code never uses `withSession()`, all queries hit the primary
+and replication is effectively unused.
 
-**Refactor — use `withSession()`:**
+**Why sessions matter:** Replicas update asynchronously and may lag. Sessions
+provide sequential consistency, including read-your-own-writes, for all
+queries in the session. `withSession()` defaults to `first-unconstrained` (the
+first query may hit any instance); `withSession("first-primary")` routes the
+first query to the primary; pass a `bookmark` from `session.getBookmark()` to
+continue a session across requests. Sessions are safe even if replication is
+disabled and are available only through the D1 Worker Binding, not the REST
+API. Inspect `meta.served_by_region` and `meta.served_by_primary` to see where
+queries ran.
+
 ```ts
-// BAD — read may hit a stale replica
+// HAZARD: write outside the session, then read in a new unconstrained session
 await env.DB.prepare('INSERT INTO orders ...').bind(...).run();
-const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
+const session = env.DB.withSession(); // may start from a lagging replica
+const order = await session.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
 
-// GOOD — session forces sequential consistency
+// GOOD: one session for the dependent write + read (sequential consistency)
 const session = env.DB.withSession('first-primary');
 await session.prepare('INSERT INTO orders ...').bind(...).run();
-const order = await session.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
+const order = await session.prepare('SELECT id, status FROM orders WHERE id = ? LIMIT 1')
+  .bind(id).first();
 ```
 
-**Scope this finding carefully:** Only flag if read replication is enabled AND
-the read-after-write pattern exists. Don't mandate `withSession()` everywhere
-— it adds complexity and routes the first query to the primary, increasing
-latency. Use it only where the consistency hazard is real.
+**Scope carefully:** Flag only when replication is enabled AND code uses
+sessions whose consistency depends on an earlier write across sessions. Don't
+mandate `withSession()` everywhere; `first-primary` adds latency. Carry
+bookmarks across requests when users need read-your-writes across requests.
 
-### Pattern 8: Missing Upsert Opportunities (Low-Medium)
+### Pattern 8: Missing Upsert or Atomic Update Opportunities (Medium)
 
-**Flag:** Code that does a `SELECT` to check existence, then either `INSERT`
-or `UPDATE` based on the result.
+**Flag:** `SELECT` to check existence, then `INSERT` or `UPDATE`; or `SELECT`
+a precondition then a separate `UPDATE`.
 
-**Why:** Two round-trips instead of one. The `INSERT ... ON CONFLICT` (upsert)
-pattern does it in a single statement.
+**Why:** Two round trips instead of one, and a race condition when concurrent
+requests pass the check before either write commits. D1 has no interactive
+`BEGIN`/`COMMIT` transactions.
 
-**Refactor:**
+```sql
+-- Upsert: requires a UNIQUE constraint/index on the conflict columns
+INSERT INTO carts (customer_id, store_id, items) VALUES (?, ?, ?)
+ON CONFLICT(customer_id, store_id)
+DO UPDATE SET items = excluded.items, updated_at = datetime('now');
+```
+
+**Atomic conditional update:** For check-then-update (debit credits, consume
+tokens, claim jobs), combine condition and write in one
+`UPDATE ... WHERE ... RETURNING`:
 ```ts
-// BAD — 2 queries, race condition possible
-const existing = await env.DB.prepare('SELECT id FROM carts WHERE customer_id = ? AND store_id = ?')
-  .bind(customerId, storeId).first();
-if (existing) {
-  await env.DB.prepare('UPDATE carts SET items = ? WHERE id = ?').bind(items, existing.id).run();
-} else {
-  await env.DB.prepare('INSERT INTO carts (customer_id, store_id, items) VALUES (?, ?, ?)')
-    .bind(customerId, storeId, items).run();
-}
-
-// GOOD — 1 query, atomic, no race condition
-await env.DB.prepare(
-  `INSERT INTO carts (customer_id, store_id, items) VALUES (?, ?, ?)
-   ON CONFLICT(customer_id, store_id) DO UPDATE SET items = excluded.items, updated_at = datetime('now')`
-).bind(customerId, storeId, items).run();
+const row = await env.DB.prepare(
+  'UPDATE accounts SET balance = balance - ? WHERE id = ? AND balance >= ? RETURNING id, balance'
+).bind(amount, accountId, amount).first<{ id: string; balance: number }>();
+// row === null means the precondition failed
 ```
 
-**Requires:** A `UNIQUE` constraint on the conflict columns. Note this in the
-finding — the migration may need to add one.
+**Migration note:** Announce any needed `UNIQUE` index or constraint. Replace
+check-then-write with upsert or conditional update where atomicity matters.
 
 ### Pattern 9: Unindexed Foreign Key Joins (Medium)
 
-**Flag:** `JOIN` clauses where the joined column (the FK) has no index.
+**Flag:** `JOIN` clauses where the joined column (the FK) has no index, or
+correlated subqueries whose inner join/filter columns lack indexes. Indexes on
+default integer primary keys/ROWID are automatic.
 
-**Why:** Without an index on the FK, the join scans the entire joined table for
-each row in the driving table. This multiplies rows read.
+**Why:** Without an index on the join column, D1 may scan the joined table for
+every driving row or create a temporary index. This multiplies rows read.
+Verify with `EXPLAIN QUERY PLAN`.
 
-**Refactor:**
 ```sql
--- Add index on the FK column
 CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);
-
--- Now this JOIN reads only matching rows, not the whole orders table
 SELECT c.name, o.total FROM customers c
 JOIN orders o ON o.customer_id = c.id
 WHERE c.id = ?;
 ```
 
+### Pattern 10: Non-Idempotent Writes on Retry or Timeout (Medium-High)
+
+**Flag:** Retry loops or catch blocks that retry `INSERT`/`UPDATE` writes
+without an idempotency guard, including retries after timeouts or network
+errors.
+
+**Why:** The D1 binding has no per-query timeout or `AbortSignal`. D1 may
+commit a write even if the app times out, client disconnects, or a 5xx arrives.
+D1 automatically retries read-only queries up to two times, but writes are not
+retried automatically. Blindly retrying inserts or counter increments can apply
+the change twice.
+
+**Refactor:**
+- Add a `UNIQUE` `idempotency_key` column generated once per logical write.
+  On retry, send the same key and parameters.
+- For creates, run `INSERT ... ON CONFLICT(idempotency_key) DO NOTHING` plus a
+  `SELECT` for that key in one `batch([...])`, returning the existing row if
+  the insert was a duplicate.
+- For balance/credit additions, insert a ledger row with a unique idempotency
+  key and use an `AFTER INSERT` trigger that updates the balance only when a
+  new row is inserted.
+- For user-supplied keys, scope the key to the authenticated user/account and
+  reject reuse with different parameters.
+
+**Retry guidance:** Use exponential backoff with jitter only for safe reads or
+idempotent writes. Never assume a timed-out write rolled back.
+
 ## Audit Procedure
 
-1. **Find the schema:** Locate all `CREATE TABLE` and `CREATE INDEX`
-   statements in `migrations/`, `schema.sql`, or `.sql` files.
-
-2. **Build an index inventory:** List every indexed column per table.
-
-3. **Find all queries:** Grep for `env.DB.prepare`, `db.prepare`,
-   `.bind(`, `.run()`, `.first()`, `.all()`, `.raw()`, `db.batch`.
-
-4. **Cross-reference:** For each query, check:
-   - Does the `WHERE`/`JOIN`/`ORDER BY` column have an index?
-   - Is it inside a loop? (N+1)
-   - Is it part of a sequence of independent awaits? (batch candidate)
-   - Does it use `SELECT *`? (wildcard)
-   - Could it be an upsert?
-   - Is it a read-after-write with replication enabled?
-
-5. **Check wrangler configs** for `read_replication` setting.
-
-6. **Rank findings by billing impact:**
-   - Critical: Full table scans on large tables, N+1 loops
-   - High: Missing batch, massive mutations, unindexed FK joins
-   - Medium: Wildcard SELECT, wrong extraction method, read-after-write
-   - Low: Missing upsert
+1. **Find the schema:** Locate `CREATE TABLE` and `CREATE INDEX` statements in
+   `migrations/`, `schema.sql`, or `.sql` files. Note unique constraints and
+   indexes for upsert/idempotency candidates.
+2. **Build an index inventory:** List indexed columns per table, including
+   composite order and partial predicates. Default `INTEGER PRIMARY KEY` /
+   `ROWID` needs no extra index.
+3. **Find all queries:** Grep for `env.DB.prepare`, `db.prepare`, `.bind(`,
+   `.run()`, `.first()`, `.all()`, `.raw()`, `.batch(`, `.exec(`,
+   `.withSession(`, and `.getBookmark(`.
+4. **Measure before guessing (when tools/data are available):** Read
+   `meta.rows_read`, `meta.rows_written`, `meta.served_by_region`, and
+   `meta.served_by_primary`; use `cf d1 insights databases/queries`, `cf d1
+   insights recommendations`, `wrangler d1 insights`, and `cf sql query`
+   against `events.d1Queries`; run `EXPLAIN QUERY PLAN <query>` to confirm
+   `SCAN` vs `SEARCH ... USING INDEX`; check dashboard **D1 > Metrics** or
+   GraphQL analytics. Dashboard/CLI queries themselves count as billable usage.
+5. **Cross-reference every query against the patterns:**
+   - Indexed `WHERE`/`JOIN`/`ORDER BY`? Any `SCAN`, leading `%` LIKE,
+     `ORDER BY RANDOM()`, correlated subquery, or per-request schema change?
+   - Awaited inside a loop? (N+1)
+   - Sequence of independent awaits? (batch candidate)
+   - `SELECT *`? Could results approach 50 MB?
+   - Correct extraction (`.first()` + `LIMIT 1`, `.all()`/`.run()`, `.raw()`
+     shape, avoiding `.exec()` on request paths)?
+   - Read-then-write check that could be an upsert or atomic `UPDATE ...
+     WHERE ... RETURNING`?
+   - Write retried after timeout/error without an idempotency key?
+   - Dependency across sessions/requests when read replication is enabled?
+6. **Check configuration and database settings:** D1 bindings and migrations in
+   Wrangler config, compatibility date, and read replication at the database
+   level via `cf d1 get <DATABASE_ID> --fields read_replication` / REST `GET` /
+   dashboard. Don't look for a Wrangler `read_replication` key. If replication
+   is enabled, check whether code uses sessions.
+7. **Rank findings by measured or estimated billing and risk impact:**
+   - Critical: full scans on large tables, N+1 loops, queries hitting
+     execution/timeout limits
+   - High: missing batch on independent round trips, massive unbatched
+     mutations, unindexed FK joins, result-size risk
+   - Medium: wildcard SELECT, wrong extraction method, read-after-write across
+     sessions, non-atomic check-then-write, non-idempotent retries
+   - Low: missing upsert, index or query-plan micro-optimizations on cold paths
 
 ## Output Format
 
@@ -358,16 +464,11 @@ For each finding, provide:
 
 **Location:** `<file>:<line>`
 **Pattern:** <which pattern from above>
-**Billing impact:** <rows read/written estimate, e.g. "Full scan of ~50K row orders table = 50K rows read per request">
-**Query:**
-```sql
-<current query>
-```
-**Refactored:**
-```sql/ts
-<optimized query/code>
-```
-**Migration needed:** <yes/no — if index or constraint needed>
+**Billing/limit impact:** <rows read/written estimate or measured meta; risk of timeout/50 MB result/error>
+**Evidence:** <measured meta/insights/EXPLAIN QUERY PLAN result, or "static estimate">
+**Query:** <current query>
+**Refactored:** <optimized query/code>
+**Migration needed:** <yes/no — if index, constraint, or unique key needed>
 ```
 
 End with a summary table:
@@ -378,9 +479,10 @@ End with a summary table:
 
 ## Related Skills
 
-- **`cf-cpu-audit`**: Run alongside this skill. D1 query result serialization
-  consumes Worker CPU time — large result sets will appear in both audits.
-- **General Cloudflare platform guidance (if you have it installed):** Use it
-  to confirm D1 is the right product for the workload in the first place. If
-  the workload needs >10GB per database or heavy write concurrency, consider
-  sharding or a different storage product before optimizing queries further.
+- **`cf-cpu-audit`**: Run alongside this skill. D1 query execution and result
+  serialization run within Workers CPU and memory limits — large result sets
+  appear in both audits.
+- **General Cloudflare platform guidance (if installed):** Confirm D1 is the
+  right product for the workload. If the workload needs >10 GB per database
+  or heavy write concurrency, consider sharding across multiple D1 databases
+  or a different storage product before optimizing queries further.
