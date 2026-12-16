@@ -1,0 +1,106 @@
+{
+  "$schema": "https://jadmadi.net/schemas/project.schema.json",
+  // Timestamp of the last metadata revision (Format: YY-MM-DD-HH-MM)
+  "lastEdit": "26-12-16-22-12",
+
+  // Unique identifier matching the project URL slug on jadmadi.net
+  "id": "skills",
+
+  // Human-readable title
+  "title": "Agent Skills",
+
+  // Single-sentence punchy tagline
+  "tagline": "Curated model-invoked agent skills for Claude Code, Cursor, Windsurf, Codex, and Devin",
+
+  // Semantic version
+  "version": "1.1.0",
+
+  // 2-3 sentence executive summary explaining what it does, why it exists, and zero-bullshit proof
+  "summary": "Packaged collection of production-grade, model-invoked agent skills for full-stack engineering, structured debugging (ADOO), UI interaction craft, pre-flight checks, codebase artifacts, startup guidance, structured thinking, US incorporation, and Cloudflare Workers CPU/D1 audits. Published to the open skills.sh registry and implementing the Agent Skills open standard.",
+
+  // Status on catalog: "featured" | "active" | "in-progress" | "upstream-merged" | "beta" | "archived"
+  "status": "active",
+
+  // Release or active year
+  "year": "2026",
+
+  // Technical stack breakdown
+  "tech_stack": {
+    "languages": [
+      "Markdown",
+      "Shell"
+    ],
+    "frameworks": [
+      "Agent Skills Specification",
+      "skills.sh Registry"
+    ],
+    "architecture": "Model-invoked skills with YAML frontmatter, self-contained reference contracts, and validation scripts",
+    "license": "MIT",
+    "license_type": "permissive"
+  },
+
+  // One-line metrics/capabilities pill shown on cards and tables
+  "stats": "34 Model-Invoked Skills · skills.sh Registry · MIT",
+
+  // Highlight badges displayed on project cards
+  "badges": [
+    "Agent Skills",
+    "skills.sh",
+    "Cloudflare Workers",
+    "D1 Audit",
+    "ADOO Method",
+    "MIT License"
+  ],
+
+  // Primary 1-line installation snippet (shown in copyable terminal widget)
+  "install_command": "npx skills add jadmadi/skills",
+
+  // Multi-platform install commands (optional)
+  "install_commands": {
+    "linux_macos": "npx skills add jadmadi/skills",
+    "windows": "npx skills add jadmadi/skills"
+  },
+
+  // Authoritative external links
+  "links": {
+    "github": "https://github.com/jadmadi/skills",
+    "website": "https://skills.sh/jadmadi/skills",
+    "docs": "https://github.com/jadmadi/skills/blob/main/README.md"
+  },
+
+  // Problem statement: What pain point does this solve?
+  "problem_statement": "AI coding agents default to hasty, unverified fixes, miss subtle edge performance traps like Workers CPU exhaustion or D1 billing inflation, and skip structured pre-ship checklists.",
+
+  // Solution: How does this solve it?
+  "solution": "A curated suite of model-invoked skills (ADOO, pre-flight-check, codebase-artifact, ui-interaction-sop, cf-cpu-audit, cf-d1-audit, cofounder, structured-thinking with 25 st-* methods, us-incorporation) that enforce systematic debugging, architecture documentation, UI craft, and Cloudflare optimization across any Agent Skills compatible harness.",
+
+  // List of major capabilities and distinct features
+  "features": [
+    "ADOO structured problem-solving method (Assess, Deconstruct, Organize, Optimize) for high-stakes debugging, feature work, and refactoring",
+    "cf-cpu-audit: Deep scanning for Cloudflare Workers CPU time, startup-time, memory, and crypto bottlenecks, plus response-path work that should use waitUntil or queues",
+    "cf-d1-audit: Comprehensive D1 database pattern audit for billing inflation, N+1 queries, unbatched mutations, atomic upserts, idempotent retries, and read-replication session consistency",
+    "pre-flight-check: Universal pre-commit and pre-deploy checklist for backend, schema, API response envelope, batch semantics, and ORM write integrity",
+    "codebase-artifact: Self-contained single-file HTML architecture, execution-flow, and component/module hierarchy generator",
+    "ui-interaction-sop: Living 11-rule Do/Don't UI interaction rulebook with pre-completion QA checklist and accessibility guardrails",
+    "cofounder: Opinionated startup copilot across validation, MVP scoping, repo/security audits, ICP/outbound, unit economics, and expansion gates",
+    "structured-thinking: Portable decision toolkit with 25 independently installable st-* method skills",
+    "us-incorporation: Delaware LLC/C-corp formation workflow wrapping upstream templates with legal safety gates",
+    "Automated local scaffolding, validation, and symlinking scripts (scripts/link-skills.sh)"
+  ],
+
+  // Frequently Asked Questions
+  "faq": [
+    {
+      "question": "How do I install these skills into my coding agent?",
+      "answer": "Run `npx skills add jadmadi/skills` to install interactively across Claude Code, Cursor, Windsurf, Codex, Devin, or other Agent Skills compatible agents."
+    },
+    {
+      "question": "How do model-invoked skills work?",
+      "answer": "Once installed, your agent automatically detects when a task matches a skill's description (e.g. debugging complex issues or auditing Cloudflare Workers) and applies its structured workflow without manual prompt engineering."
+    },
+    {
+      "question": "Can I contribute new skills?",
+      "answer": "Yes. Use `scripts/create-skill.sh <bucket> <skill-name>` to scaffold a skill conforming to the Agent Skills standard and validate it via `scripts/validate-skill.sh`."
+    }
+  ]
+}
