@@ -23,6 +23,7 @@ Debugging, pre-ship checklists, and codebase documentation.
 - **[adoo](skills/engineering/adoo/SKILL.md)** — Structured problem-solving via the ADOO method (Assess, Deconstruct, Organize, Optimize) for bugs, refactors, and incidents where jumping straight to a fix is risky.
 - **[pre-flight-check](skills/engineering/pre-flight-check/SKILL.md)** — Pre-commit / pre-deploy checklist for backend and full-stack changes: typecheck/lint gates, API response consistency, route ordering, schema checks, and result-checking. Ships as an adaptable template.
 - **[codebase-artifact](skills/engineering/codebase-artifact/SKILL.md)** — Scan a codebase and produce a single self-contained HTML file documenting its architecture, user journey, component hierarchy, and key code patterns.
+- **[ui-interaction-sop](skills/engineering/ui-interaction-sop/SKILL.md)** — Living Do/Don't UI craft and interaction SOP for forms, validation, disabled states, inline feedback, async loading, hit targets, and empty states. Core rules collected from [Eleni Chasioti](https://x.com/EChasioti) ([@EChasioti](https://x.com/EChasioti)).
 
 ### [Cloudflare](skills/cloudflare/)
 
@@ -66,6 +67,7 @@ This repo's conventions were learned from others, not invented here:
 - **[mattpocock/skills](https://github.com/mattpocock/skills)** (Matt Pocock) — the bucket layout (`skills/<bucket>/<name>/`), per-bucket `README.md`s, `scripts/link-skills.sh` / `scripts/list-skills.sh`, and the [`.out-of-scope/`](.out-of-scope/) convention for recording rejected ideas instead of only in commit messages are all adapted directly from his repo. His [`writing-great-skills`](https://github.com/mattpocock/skills/blob/main/skills/productivity/writing-great-skills/SKILL.md) skill and its glossary also shaped how the skills here are written — description hygiene, cutting duplication, and the vocabulary for what makes a skill predictable rather than just plausible-sounding.
 - **[vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)** — the `skills.sh.json` grouping format and the general shape of this README (badge, "what it does / use when" summaries per skill) come from theirs.
 - **[Agent Skills specification](https://agentskills.io/)** — the open format every skill here implements, and the source for the authoring best-practices this repo tries to follow.
+- **Eleni Chasioti ([@EChasioti on X](https://x.com/EChasioti), [GitHub](https://github.com/elenichas))** — the core UI Craft & Interaction Do/Don't rules in [`ui-interaction-sop`](skills/engineering/ui-interaction-sop/SKILL.md) were collected from her UI/UX craft posts on X.
 
 If you're setting up your own skills repo, all three are worth reading directly.
 
