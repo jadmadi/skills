@@ -1,7 +1,7 @@
 {
   "$schema": "https://jadmadi.net/schemas/project.schema.json",
   // Timestamp of the last metadata revision (Format: YY-MM-DD-HH-MM)
-  "lastEdit": "26-12-16-22-12",
+  "lastEdit": "26-12-26-08-08",
 
   // Unique identifier matching the project URL slug on jadmadi.net
   "id": "skills",
@@ -81,7 +81,7 @@
     "cf-d1-audit: Comprehensive D1 database pattern audit for billing inflation, N+1 queries, unbatched mutations, atomic upserts, idempotent retries, and read-replication session consistency",
     "pre-flight-check: Universal pre-commit and pre-deploy checklist for backend, schema, API response envelope, batch semantics, and ORM write integrity",
     "codebase-artifact: Self-contained single-file HTML architecture, execution-flow, and component/module hierarchy generator",
-    "ui-interaction-sop: Living 11-rule Do/Don't UI interaction rulebook with pre-completion QA checklist and accessibility guardrails",
+    "ui-interaction-sop: Living 14-rule Do/Don't UI interaction rulebook with pre-completion QA checklist, accessibility guardrails, and honest-consent anti-dark-pattern rules",
     "cofounder: Opinionated startup copilot across validation, MVP scoping, repo/security audits, ICP/outbound, unit economics, and expansion gates",
     "structured-thinking: Portable decision toolkit with 25 independently installable st-* method skills",
     "us-incorporation: Delaware LLC/C-corp formation workflow wrapping upstream templates with legal safety gates",

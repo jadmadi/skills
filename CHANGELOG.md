@@ -122,6 +122,12 @@ Unreleased, 2026-10-14.
 
 ## ui-interaction-sop
 
+### 1.1.0 — 2026-12-26
+
+- Added Section 5 ("Honest UI & Consent (Anti-Dark Patterns)") with Rules 12-14 and 3 matching QA checklist items covering neutral decline/opt-out copy (no confirmshaming), affirmative single-read checkbox/toggle labels (no double-negative trick questions), and opt-in defaults for non-essential consents, data sharing, marketing, and paid add-ons (no pre-ticked boxes).
+- Refined Rules 2, 9, and 10 (and their QA checks) to cover conditional disabled preconditions (permissions, state rules, configurators), layout shift from temporary UI appearing/disappearing, and full-header clickable hit areas on dropdowns, accordions, and disclosures.
+- Added honest-consent and dark-pattern triggers to frontmatter `description`. Attribution: Eleni Chasioti.
+
 ### 1.0.0 — 2026-12-16
 
 - Initial release: living 11-rule Do/Don't UI interaction rulebook with matching pre-completion QA checklist, covering validation timing, disabled-button guidance, failed-submit retention, outcome-specific labels, inline feedback, inline Undo vs confirmations, optimistic updates, delayed passive spinners with submit locking, dimension-matched skeletons, hit target sizing, and empty-state variants.
