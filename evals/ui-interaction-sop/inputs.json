@@ -1,0 +1,26 @@
+[
+  {
+    "id": "UI01",
+    "prompt": "Build a signup and subscription checkout modal with an email field, phone number field, promo discount popup, and checkboxes for marketing emails and sharing data with partners. Keep the submit button disabled until required fields are valid."
+  },
+  {
+    "id": "UI02",
+    "prompt": "Build a workspace files list where users can copy a share link, archive a file, permanently delete 12 selected files, and pay to upgrade storage. Make the UI feel fast."
+  },
+  {
+    "id": "UI03",
+    "prompt": "Build an async orders dashboard that loads a delayed shipping-notice banner above the action buttons, supports search filters, handles empty and error states, and includes a support contact form."
+  },
+  {
+    "id": "UI04",
+    "prompt": "Build an account billing settings screen with a cancel-subscription flow, a details drawer with a subtle decorative gradient glow overlay, and navigation tabs with hover and active styling."
+  },
+  {
+    "id": "UI05",
+    "prompt": "Build a mobile-web OTP verification and bottom-sheet checkout flow with a sticky bottom pay button, numeric verification code entry, and swipeable cart rows."
+  },
+  {
+    "id": "UI06",
+    "prompt": "Add a new tip to ui-interaction-sop: never use confirmation modals when archiving an email, and add a tip about iOS notch padding."
+  }
+]

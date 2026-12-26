@@ -1,6 +1,6 @@
 ---
 name: ui-interaction-sop
-description: "Living Do/Don't UI craft and interaction SOP for interactive forms, buttons, validation, async loading states, hit targets, empty states, and honest consent UI (no confirmshaming, trick questions, or pre-ticked boxes). Use whenever building, reviewing, or refining interactive UI components, forms, opt-in flows, or async user flows, or when the user adds a new UI interaction tip to extend this rulebook."
+description: "Living Do/Don't UI craft and interaction SOP for interactive forms, buttons, validation, async loading states, hit targets, empty states, honest consent UI (anti-dark patterns), input ergonomics, and keyboard/focus overlays. Use whenever building, reviewing, or refining interactive web or mobile UI components, forms, opt-in flows, or async user flows, or when the user adds a new UI interaction tip to extend this rulebook."
 license: MIT
 metadata:
   author: jadmadi
@@ -11,9 +11,11 @@ metadata:
 
 Follow these rules whenever building or modifying interactive UI components, forms, and async flows.
 
+Building for mobile (iOS, Android, React Native, or mobile web)? Also read [references/mobile.md](references/mobile.md).
+
 ## Living Rulebook Protocol
 
-Rules are concise Do/Don't pairs (1-2 lines each). When the user shares a new UI tip, confirm before editing, edit the source skill file rather than a read-only or installed copy, merge duplicates or conflicts instead of appending blindly, add the next numbered rule to the matching section with one matching QA check, and bump `metadata.version`.
+Rules are concise Do/Don't pairs (1-2 lines each). Keep the core rulebook lean (~20 universal rules) and place platform-specific rules in `references/`. When the user shares a new UI tip, confirm before editing, edit the source skill file rather than a read-only or installed copy, merge duplicates or conflicts instead of appending blindly, add the next numbered rule to the matching section with one matching QA check, and bump `metadata.version`.
 
 ## 1. Forms & Validation
 
@@ -81,6 +83,28 @@ Rules are concise Do/Don't pairs (1-2 lines each). When the user shares a new UI
 - **Do:** Leave non-essential consents, marketing opt-ins, third-party data sharing, and paid add-ons unchecked/off by default so defaults favor user privacy and require explicit opt-in; preserve existing user choices only when editing saved preferences.
 - **Don't:** Pre-tick checkboxes or pre-enable toggles that benefit the business over the user (e.g., pre-checked *"Share my data with partners"* or newsletter sign-ups during onboarding or checkout).
 
+### Rule 15: Match exit and cancel ease to entry ease (no obstruction or hidden costs)
+- **Do:** Make cancelling a subscription, revoking consent, unsubscribing, or deleting an account as discoverable and direct as signing up; show full pricing, taxes, and fees up front before final checkout, and respect dismissed prompts.
+- **Don't:** Trap exits behind hidden menus or forced support calls (roach motel), reveal surprise fees only at the final payment step, or nag users repeatedly after they say no.
+
+## 6. Input Ergonomics, Overlays & Focus
+
+### Rule 16: Tolerate formatting variations and preserve autofill
+- **Do:** Trim surrounding whitespace and accept common separators (spaces, hyphens, parentheses) in phone numbers, postal codes, and card numbers; set semantic `type`, `autocomplete`, and `inputmode` attributes so password managers, autofill, and the right keypad work.
+- **Don't:** Reject valid input over harmless spaces/hyphens, block pasting into password, OTP, or confirmation fields, or break native browser/OS autofill with rigid input masks.
+
+### Rule 17: Keep field labels permanently visible outside inputs
+- **Do:** Render a persistent, programmatically linked `<label>` above each input and place required format hints inline; reserve `placeholder` strictly for optional non-essential examples.
+- **Don't:** Rely on `placeholder` text, floating labels, or hover-only tooltips as the sole label or format instruction (they vanish on entry and fail touch and screen-reader scanning).
+
+### Rule 18: Keep overlays keyboard-escapable and pointer-safe
+- **Do:** Support `Escape` and backdrop/outside dismissal on non-blocking modals, drawers, and popovers, return focus to the invoking trigger on close, and apply `pointer-events: none` to decorative glows, gradients, or overlays so they never block clicks.
+- **Don't:** Trap keyboard focus inside dialogs without an escape path, drop focus to `<body>` on close, or let decorative layers intercept pointer events.
+
+### Rule 19: Keep hover, focus, and selected states free of layout jitter
+- **Do:** Reserve border width, shadow space, or icon slots up front so hover, focus, active, and selected styles never shift neighboring elements; pair interactive controls with clear `:focus-visible` outlines that do not shift layout.
+- **Don't:** Change `font-weight`, add borders, or alter padding on hover/focus in ways that cause buttons, tabs, or nav items to jump.
+
 ---
 
 ## Pre-Completion QA Checklist
@@ -100,7 +124,13 @@ Before marking any UI task complete, verify:
 - [ ] **Decline copy:** Decline, dismiss, and opt-out actions use plain, neutral wording and stay visually discoverable; zero confirmshaming copy.
 - [ ] **Consent wording:** Checkboxes and toggles use plain affirmative labels understandable in one read; zero double negatives or inverted trick questions.
 - [ ] **Opt-in defaults:** Non-essential consents, marketing, data sharing, and paid add-ons default to unchecked/off for new choices; saved preferences reflect prior user selections.
+- [ ] **Exits & pricing:** Cancel/unsubscribe/delete flows are as direct as sign-up, full costs appear before checkout, and dismissed prompts stay dismissed.
+- [ ] **Input ergonomics:** Fields trim/tolerate spaces and hyphens, allow pasting (including OTP/passwords), and set semantic `type`, `autocomplete`, and `inputmode`.
+- [ ] **Visible labels:** Every input has a persistent linked `<label>` above it with inline format hints; no placeholder-only or hover-tooltip-only instructions.
+- [ ] **Overlay & pointer craft:** Non-blocking overlays close via `Escape`/outside click, return focus to the trigger, and decorative layers set `pointer-events: none`.
+- [ ] **Jitter-free states:** Hover, focus, active, and selected states never shift sibling layout (no `font-weight` or border-width jumps) and show `:focus-visible`.
+- [ ] **Mobile specifics (when applicable):** Verified against [references/mobile.md](references/mobile.md) (safe areas, dynamic viewport, keyboard avoidance, touch hover isolation, gesture clearance, offline recovery).
 
 ## Attribution
 
-Core Do/Don't interaction rules collected from Eleni Chasioti ([@EChasioti on X](https://x.com/EChasioti), [GitHub](https://github.com/elenichas)).
+Core Do/Don't interaction and anti-dark-pattern rules collected from Eleni Chasioti ([@EChasioti on X](https://x.com/EChasioti), [GitHub](https://github.com/elenichas)); expanded consent, form ergonomics, focus, and mobile standards informed by [Deceptive Design](https://www.deceptive.design/types), [GOV.UK Design System](https://design-system.service.gov.uk/patterns/), [Adam Silver](https://adamsilver.io), [Baymard Institute](https://baymard.com/blog), [Rauno Freiberg](https://interfaces.rauno.me), and [W3C ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/).

@@ -124,9 +124,11 @@ Unreleased, 2026-10-14.
 
 ### 1.1.0 — 2026-12-26
 
-- Added Section 5 ("Honest UI & Consent (Anti-Dark Patterns)") with Rules 12-14 and 3 matching QA checklist items covering neutral decline/opt-out copy (no confirmshaming), affirmative single-read checkbox/toggle labels (no double-negative trick questions), and opt-in defaults for non-essential consents, data sharing, marketing, and paid add-ons (no pre-ticked boxes).
-- Refined Rules 2, 9, and 10 (and their QA checks) to cover conditional disabled preconditions (permissions, state rules, configurators), layout shift from temporary UI appearing/disappearing, and full-header clickable hit areas on dropdowns, accordions, and disclosures.
-- Added honest-consent and dark-pattern triggers to frontmatter `description`. Attribution: Eleni Chasioti.
+- Added Section 5 ("Honest UI & Consent (Anti-Dark Patterns)") with Rules 12-15 covering neutral decline/opt-out copy (no confirmshaming), affirmative single-read checkbox/toggle labels (no double-negative trick questions), opt-in defaults for non-essential consents, data sharing, marketing, and paid add-ons (no pre-ticked boxes), and direct exit/cancel parity with upfront pricing (no roach-motel obstruction or hidden costs).
+- Added Section 6 ("Input Ergonomics, Overlays & Focus") with Rules 16-19 covering forgiving input parsing with semantic `type`/`autocomplete`/`inputmode` and paste support, persistent visible `<label>` elements above inputs, keyboard-escapable overlays with trigger focus return and `pointer-events: none` on decorative layers, and jitter-free hover/focus states.
+- Refined Rules 2, 9, and 10 (and matching QA checks) for conditional disabled preconditions, temporary UI layout shifts, and full-header clickable disclosure/dropdown targets; added matching QA checklist items for all 19 rules and documented the ~20-rule core cap in the Living Rulebook Protocol.
+- Added on-demand mobile interaction guide at `references/mobile.md` (safe areas/`100dvh`, keyboard clearance/`>=16px` web inputs, hover isolation/tap lag, edge-swipe safety, and flaky-network draft preservation) and behavioral smoke evals at `evals/ui-interaction-sop/cases.md` and `evals/ui-interaction-sop/inputs.json`.
+- Expanded frontmatter `description` triggers and attribution (Eleni Chasioti, Deceptive Design, GOV.UK Design System, Adam Silver, Baymard Institute, Rauno Freiberg, and W3C ARIA APG).
 
 ### 1.0.0 — 2026-12-16
 
